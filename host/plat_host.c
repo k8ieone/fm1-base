@@ -344,6 +344,7 @@ int32_t plat_battery_raw(void) { return 620; }   /* (full: over the third bar's 
 #endif
 #ifdef APP_BATTERY_RAW
 int32_t plat_battery_mv(void) { return batt_mv(plat_battery_raw()); }
+int plat_battery_percent(void) { return plat_battery_raw() ? batt_percent(batt_mv(plat_battery_raw())) : -1; }
 int plat_battery_charging(void) { return 0; }   /* (the host and the emulator: on the cell) */
 #endif
 static uint32_t host_bl = PLAT_BACKLIGHT_FULL;   /* plat_backlight's level (expect backlight) */
@@ -3138,6 +3139,8 @@ static int expect(const char *what, const char *val)
         got = (int)plat_battery_raw();
     else if (!strcmp(what, "battery_mv"))           /* plat_battery_mv (the host's full cell: 620 counts) */
         got = (int)plat_battery_mv();
+    else if (!strcmp(what, "battery_percent"))      /* plat_battery_percent */
+        got = plat_battery_percent();
 #endif
     else if (!strcmp(what, "backlight"))            /* plat_backlight's level, 0 .. 16 */
         got = (int)host_bl;

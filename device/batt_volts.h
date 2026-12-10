@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only OR MPL-2.0 */
-/* The battery's volts from the ADC's counts (plat_battery_mv).
+/* The battery's volts and charge from the ADC's counts (plat_battery_mv, plat_battery_percent).
  *
  * PB1 reads the cell through a divider: on one FM-1 (a DTP704060 cell, flash 0x856014), a meter on the battery plug read, with
  * plat_battery_raw settled, on the cell 3.649 V at 552 counts, 3.949 V at 597 and 4.124 V at 624, and on a USB charger 3.693 V
@@ -15,8 +15,19 @@
  * about 3 s later. They are left out; 624 settled gave 4.124 V.
  *
  * On the charger the cell reads high: 44 mV (6.5 counts) just after plugging in at 3.65 V, 48 mV (8 counts) at 4.0 V (605 counts
- * charging, 597 once unplugged), at about 0.3 A. The chip cannot see the charger, and the offset presumably depends on the charge
- * current (not measured near full), so nothing is subtracted here.
+ * charging, 597 once unplugged), at about 0.3 A. That is about 7 points of the percentage near the top. The chip cannot see the
+ * charger, and the offset presumably depends on the charge current (not measured near full), so nothing is subtracted here.
+ *
+ * The percentage is a single lithium-polymer cell's open-circuit curve (3.00 V empty), interpolated linearly between the points
+ * of BATT_CURVE. It is the cell at rest: under load it sags, and on a charger it reads about 45 mV high.
+ *
+ * Full is where this unit's charger leaves the cell, not the cell's own 4.20 V: it stops with the cell at 631 counts while charging
+ * and 629 once unplugged (4.171 V and 4.158 V by the scale above; the FM-1's own
+ * load takes nearly all the charger's current there, so its LED stays red until the unit is switched off). 100 % starts at 4.15 V,
+ * 628 counts, one under the rested cell so that a count of noise does not show 99. The cell's own voltage there is not measured
+ * (the meter has not been above 4.144 V, at 627 counts): the top of the curve is anchored to the counts seen, so the percentage
+ * reads 100 when the charger is done, and plat_battery_mv is the scale's estimate. Correct BATT_CURVE's last point for another
+ * charger or unit.
  */
 #pragma once
 #include <stdint.h>
@@ -26,4 +37,22 @@
 static inline int32_t batt_mv(int32_t counts)
 {
     return counts > 0 ? (int32_t)(((int64_t)counts * BATT_UV_PER_COUNT + 500) / 1000) : 0;
+}
+
+static inline int batt_percent(int32_t mv)
+{
+    static const struct { int16_t mv, pct; } BATT_CURVE[] = {
+        { 3000, 0 }, { 3300, 3 }, { 3500, 10 }, { 3600, 20 }, { 3700, 35 },
+        { 3800, 50 }, { 3900, 65 }, { 4000, 80 }, { 4100, 90 }, { 4150, 100 },
+    };
+    int i, n = (int)(sizeof BATT_CURVE / sizeof BATT_CURVE[0]);
+    if (mv <= BATT_CURVE[0].mv)
+        return 0;
+    if (mv >= BATT_CURVE[n - 1].mv)
+        return 100;
+    for (i = 1; i < n; i++)
+        if (mv < BATT_CURVE[i].mv)
+            return BATT_CURVE[i - 1].pct + (mv - BATT_CURVE[i - 1].mv) * (BATT_CURVE[i].pct - BATT_CURVE[i - 1].pct)
+                   / (BATT_CURVE[i].mv - BATT_CURVE[i - 1].mv);
+    return 100;
 }
