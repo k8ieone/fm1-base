@@ -25,7 +25,10 @@ int main(void)
 
     CHECK(batt_percent(4150) == 100 && batt_percent(4200) == 100 && batt_percent(4350) == 100, "full");
     CHECK(batt_percent(4149) == 99, "4149 mV gave %d %%", batt_percent(4149));
-    CHECK(batt_percent(3000) == 0 && batt_percent(2500) == 0, "empty");
+    CHECK(batt_percent(3450) == 0 && batt_percent(3000) == 0 && batt_percent(2500) == 0, "empty");
+    /* the ADC's floor, 522 counts, is 0 %; the first count above it is still 0 and the line goes on from there */
+    CHECK(batt_percent(batt_mv(522)) == 0 && batt_percent(batt_mv(523)) == 0, "the floor gave %d %%", batt_percent(batt_mv(522)));
+    CHECK(batt_percent(batt_mv(526)) == 3, "526 counts gave %d %%", batt_percent(batt_mv(526)));
     CHECK(batt_percent(3700) == 35 && batt_percent(3800) == 50, "curve points");
     CHECK(batt_percent(3750) == 42, "halfway between 3700 and 3800 gave %d", batt_percent(3750));
     CHECK(batt_percent(batt_mv(552)) == 27, "552 counts gave %d %%", batt_percent(batt_mv(552)));

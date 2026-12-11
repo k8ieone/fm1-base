@@ -8,7 +8,14 @@
  * A line through zero fits the ten at 6.611 mV a count (6.610 is used), every point within 5 mV, rms 2.6 mV (a count's
  * rounding alone is 1.9). A line with an offset gives 6.568 mV a count + 25 mV, 1.4 standard errors from none: the simple
  * scale stays. The scale is from that unit and a 3.3 V reference with a divider near 1:2; BATT_UV_PER_COUNT is the one number
- * to correct. Nothing was measured below 3.65 V.
+ * to correct. The line holds down to the floor below.
+ *
+ * The reading has a floor. Below the cell's 3.45 V the count stays at 522 (flickering to 523): on the charger with the cell at
+ * 3.370, 3.410 and 3.448 V it read 522, then 3.460 V flickered 522/523 and 3.467 V gave 524, on the line; unplugged it stayed
+ * at 522-524 as the cell fell from 3.1 to 3.012 V. Probably the 3.3 V reference comes from the cell and follows it down. So
+ * plat_battery_mv reads about 3.45 V for any cell at or below that, and nothing under it can be seen. The pack has a
+ * protection board that opens its terminals (the unit found dead read 0 V; the cell inside was about 3.1 V), and the firmware
+ * has no cutoff of its own.
  *
  * Two readings taken a few seconds after unplugging, 4.102 V at 622 and 4.116 V at 624, are 9 mV under the line (1.4 and 1.3
  * counts): plat_battery_raw is a 16-reading average (1.55 s), and after the charger's 8 counts go away it reads that much high
@@ -18,8 +25,9 @@
  * charging, 597 once unplugged), at about 0.3 A. That is about 7 points of the percentage near the top. The chip cannot see the
  * charger, and the offset presumably depends on the charge current (not measured near full), so nothing is subtracted here.
  *
- * The percentage is a single lithium-polymer cell's open-circuit curve (3.00 V empty), interpolated linearly between the points
- * of BATT_CURVE. It is the cell at rest: under load it sags, and on a charger it reads about 45 mV high.
+ * The percentage is a single lithium-polymer cell's open-circuit curve, interpolated linearly between the points of
+ * BATT_CURVE. 0 % is the floor, 522 counts (3450 mV), the lowest the chip can read, not where the cell is empty; the curve
+ * above it is generic. It is the cell at rest: under load it sags, and on a charger it reads about 45 mV high.
  *
  * Full is where this unit's charger leaves the cell, not the cell's own 4.20 V: it stops with the cell at 631 counts while charging
  * and 629 once unplugged (4.171 V and 4.158 V by the scale above; the FM-1's own
@@ -42,7 +50,7 @@ static inline int32_t batt_mv(int32_t counts)
 static inline int batt_percent(int32_t mv)
 {
     static const struct { int16_t mv, pct; } BATT_CURVE[] = {
-        { 3000, 0 }, { 3300, 3 }, { 3500, 10 }, { 3600, 20 }, { 3700, 35 },
+        { 3450, 0 }, { 3600, 20 }, { 3700, 35 },
         { 3800, 50 }, { 3900, 65 }, { 4000, 80 }, { 4100, 90 }, { 4150, 100 },
     };
     int i, n = (int)(sizeof BATT_CURVE / sizeof BATT_CURVE[0]);

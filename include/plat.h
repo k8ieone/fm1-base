@@ -81,11 +81,13 @@ int plat_headphones(void);             /* the headphone jack's switch (PB5: 0 wi
                                         * bounces ~150 ms a plug): 1 headphones in, 0 nothing plugged; -1 not read yet (the
                                         * host: its script's "jack"). The speaker mutes itself in hardware on a plug */
 int32_t plat_battery_mv(void);         /* the cell's volts in mV from plat_battery_raw (device/batt_volts.h: 6.61 mV a count, measured on one
-                                        * unit with a meter between 3.65 and 4.14 V; the rest of the units are not), 0 = not read yet. About
+                                        * unit with a meter between 3.45 and 4.14 V; the rest of the units are not; it reads 3.45 V at
+                                        * and below the cell's 3.45 V, the ADC's floor), 0 = not read yet. About
                                         * 45 mV high while a charger is connected, and lower under load (the cell's own sag). Built for an
                                         * app with APP_BATTERY_RAW (below) */
 int plat_battery_percent(void);        /* the charge, 0 .. 100, from plat_battery_mv by a lithium-polymer cell's curve at rest (it reads
-                                        * lower under load, about 45 mV higher on a charger); -1 not read yet. Built for APP_BATTERY_RAW */
+                                        * lower under load, about 45 mV higher on a charger); 0 is the ADC's floor, 522 counts (3.45 V);
+                                        * -1 not read yet. Built for APP_BATTERY_RAW */
 int plat_battery_charging(void);       /* the supply, read from the chip's own power registers twice a second (P33: P3_LDO5V_CON bit 5
                                         * LDO5V_DET, P3_CHG_CON0 bit 0 CHARGE_EN, P3_CHG_READ bit 0 the charge-full flag; JieLi AC79
                                         * SDK p33.h): 0 no 5 V on the supply pin (running on the cell), 1 5 V present and the
